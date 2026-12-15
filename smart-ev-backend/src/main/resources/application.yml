@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: smart-ev-backend
+  datasource:
+    url: jdbc:postgresql://localhost:5432/smart_ev_db
+    username: smart_ev_user
+    password: smart_ev_pass
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8080
