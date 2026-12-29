@@ -4,6 +4,8 @@ Student No(s)#     : 231805022, 231805029, 241805053
 General Comments   : React UI for US-01 EV Driver & Electric Vehicle registration and range preview
 */
 import { useState } from 'react';
+import StationsPanel from './StationsPanel';
+
 
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Figtree:wght@400;500;600&display=swap');
@@ -118,6 +120,16 @@ const css = `
   text-align: center; color: var(--muted); font-size: .94rem;
 }
 
+.ev-tabs { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.ev-tab {
+  padding: 9px 18px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font: inherit; font-weight: 600;
+  font-size: .92rem; cursor: pointer; transition: all .15s;
+}
+.ev-tab:hover { border-color: var(--accent); color: var(--accent); }
+.ev-tab.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+
 @media (prefers-reduced-motion: reduce) {
   .ev *, .ev *::before, .ev *::after { animation: none !important; transition: none !important; }
 }
@@ -126,6 +138,7 @@ const css = `
 export default function App() {
   const [driverForm, setDriverForm] = useState({ name: '', contactInfo: '' });
   const [driverId, setDriverId] = useState('1');
+  const [activeTab, setActiveTab] = useState('stations');
   const [vehicleForm, setVehicleForm] = useState({
     batteryCapacity: '75.0',
     currentSoC: '80.0',
@@ -201,160 +214,181 @@ export default function App() {
 
   const previewRange = calcRange(vehicleForm);
 
-  return (
+   return (
     <div className="ev">
       <style>{css}</style>
       <div className="ev-wrap">
         <header className="ev-head">
-          <h1>Smart EV Routing &amp; Charging</h1>
-          <p>CSE305 Sprint 1 — US-01: Register drivers, add their electric vehicles and preview the estimated range.</p>
+          <h1>Smart EV Routing & Charging</h1>
+          <div className="ev-tabs">
+            <button
+              type="button"
+              className={`ev-tab ${activeTab === 'drivers' ? 'on' : ''}`}
+              onClick={() => setActiveTab('drivers')}
+            >
+              Drivers & Vehicles (US-01)
+            </button>
+            <button
+              type="button"
+              className={`ev-tab ${activeTab === 'stations' ? 'on' : ''}`}
+              onClick={() => setActiveTab('stations')}
+            >
+              Stations & Sockets (US-04)
+            </button>
+          </div>
         </header>
 
-        {status.message && (
-          <div className={`ev-toast ${status.type}`} role="status">
-            {status.message}
-          </div>
+        {activeTab === 'stations' ? (
+          <StationsPanel />
+        ) : (
+          <>
+            {status.message && (
+              <div className={`ev-toast ${status.type}`} role="status">
+                {status.message}
+              </div>
+            )}
+
+            <div className="ev-grid">
+              <section className="ev-card">
+                <h2>Register EV driver</h2>
+                <p className="sub">Create a driver first, then attach vehicles to them.</p>
+                <form onSubmit={handleCreateDriver}>
+                  <div className="field">
+                    <label htmlFor="d-name">Name</label>
+                    <input
+                      id="d-name"
+                      placeholder="e.g. Tunahan Acar"
+                      value={driverForm.name}
+                      onChange={(e) => setDriverForm({ ...driverForm, name: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="d-contact">Contact info</label>
+                    <input
+                      id="d-contact"
+                      placeholder="e.g. tunahan@example.com"
+                      value={driverForm.contactInfo}
+                      onChange={(e) => setDriverForm({ ...driverForm, contactInfo: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <button className="ev-btn" type="submit">Create driver</button>
+                </form>
+              </section>
+
+              <section className="ev-card">
+                <h2>Add electric vehicle</h2>
+                <p className="sub">The range preview updates as you type.</p>
+
+                <div className="ev-preview" aria-live="polite">
+                  <div className="top">
+                    <div>
+                      <div className="lbl">Estimated range</div>
+                      <div className="km">{previewRange}<small>km</small></div>
+                    </div>
+                    <div className="lbl">{gaugeWidth(vehicleForm.currentSoC)}% charged</div>
+                  </div>
+                  <div className={`ev-gauge ${gaugeClass(vehicleForm.currentSoC)}`}>
+                    <span style={{ width: `${gaugeWidth(vehicleForm.currentSoC)}%` }} />
+                  </div>
+                </div>
+
+                <form onSubmit={handleAddVehicle}>
+                  <div className="field">
+                    <label htmlFor="v-driver">Driver ID</label>
+                    {drivers.length > 0 && (
+                      <div className="ev-chips">
+                        {drivers.map((d) => (
+                          <button
+                            type="button"
+                            key={d.id}
+                            className={`ev-chip ${String(d.id) === String(driverId) ? 'on' : ''}`}
+                            onClick={() => setDriverId(String(d.id))}
+                          >
+                            #{d.id} {d.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <input
+                      id="v-driver"
+                      type="number"
+                      value={driverId}
+                      onChange={(e) => setDriverId(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="v-cap">Battery capacity <span className="hint">(kWh)</span></label>
+                    <input
+                      id="v-cap"
+                      type="number"
+                      step="0.1"
+                      value={vehicleForm.batteryCapacity}
+                      onChange={(e) => setVehicleForm({ ...vehicleForm, batteryCapacity: e.target.value })}
+                      required
+                    />
+                  </div>
+
+                  <div className="row">
+                    <div className="field">
+                      <label htmlFor="v-soc">State of charge <span className="hint">(%)</span></label>
+                      <input
+                        id="v-soc"
+                        type="number"
+                        step="0.1"
+                        value={vehicleForm.currentSoC}
+                        onChange={(e) => setVehicleForm({ ...vehicleForm, currentSoC: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="v-rate">Consumption <span className="hint">(kWh/100 km)</span></label>
+                      <input
+                        id="v-rate"
+                        type="number"
+                        step="0.1"
+                        value={vehicleForm.consumptionRate}
+                        onChange={(e) => setVehicleForm({ ...vehicleForm, consumptionRate: e.target.value })}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <button className="ev-btn" type="submit">Register vehicle</button>
+                </form>
+              </section>
+            </div>
+
+            <section className="ev-card" style={{ marginTop: 20 }}>
+              <h2>Registered vehicles</h2>
+              <p className="sub">Each vehicle shows its charge level and estimated range.</p>
+              {vehicles.length === 0 ? (
+                <div className="ev-empty">No vehicles yet. Register a driver and add their first vehicle above.</div>
+              ) : (
+                <div className="ev-list">
+                  {vehicles.map((v) => (
+                    <article className="ev-veh" key={v.id}>
+                      <div className="t">
+                        <span className="name">Vehicle #{v.id} · Driver #{v.driverId}</span>
+                        <span className="range">{calcRange(v)} km</span>
+                      </div>
+                      <div className="meta">
+                        <span>{v.batteryCapacity} kWh battery</span>
+                        <span>{v.currentSoC}% charged</span>
+                        <span>{v.consumptionRate} kWh/100 km</span>
+                      </div>
+                      <div className={`ev-gauge ${gaugeClass(v.currentSoC)}`}>
+                        <span style={{ width: `${gaugeWidth(v.currentSoC)}%` }} />
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
         )}
-
-        <div className="ev-grid">
-          <section className="ev-card">
-            <h2>Register EV driver</h2>
-            <p className="sub">Create a driver first, then attach vehicles to them.</p>
-            <form onSubmit={handleCreateDriver}>
-              <div className="field">
-                <label htmlFor="d-name">Name</label>
-                <input
-                  id="d-name"
-                  placeholder="e.g. Tunahan Acar"
-                  value={driverForm.name}
-                  onChange={(e) => setDriverForm({ ...driverForm, name: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="d-contact">Contact info</label>
-                <input
-                  id="d-contact"
-                  placeholder="e.g. tunahan@example.com"
-                  value={driverForm.contactInfo}
-                  onChange={(e) => setDriverForm({ ...driverForm, contactInfo: e.target.value })}
-                  required
-                />
-              </div>
-              <button className="ev-btn" type="submit">Create driver</button>
-            </form>
-          </section>
-
-          <section className="ev-card">
-            <h2>Add electric vehicle</h2>
-            <p className="sub">The range preview updates as you type.</p>
-
-            <div className="ev-preview" aria-live="polite">
-              <div className="top">
-                <div>
-                  <div className="lbl">Estimated range</div>
-                  <div className="km">{previewRange}<small>km</small></div>
-                </div>
-                <div className="lbl">{gaugeWidth(vehicleForm.currentSoC)}% charged</div>
-              </div>
-              <div className={`ev-gauge ${gaugeClass(vehicleForm.currentSoC)}`}>
-                <span style={{ width: `${gaugeWidth(vehicleForm.currentSoC)}%` }} />
-              </div>
-            </div>
-
-            <form onSubmit={handleAddVehicle}>
-              <div className="field">
-                <label htmlFor="v-driver">Driver ID</label>
-                {drivers.length > 0 && (
-                  <div className="ev-chips">
-                    {drivers.map((d) => (
-                      <button
-                        type="button"
-                        key={d.id}
-                        className={`ev-chip ${String(d.id) === String(driverId) ? 'on' : ''}`}
-                        onClick={() => setDriverId(String(d.id))}
-                      >
-                        #{d.id} {d.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <input
-                  id="v-driver"
-                  type="number"
-                  value={driverId}
-                  onChange={(e) => setDriverId(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="v-cap">Battery capacity <span className="hint">(kWh)</span></label>
-                <input
-                  id="v-cap"
-                  type="number"
-                  step="0.1"
-                  value={vehicleForm.batteryCapacity}
-                  onChange={(e) => setVehicleForm({ ...vehicleForm, batteryCapacity: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="row">
-                <div className="field">
-                  <label htmlFor="v-soc">State of charge <span className="hint">(%)</span></label>
-                  <input
-                    id="v-soc"
-                    type="number"
-                    step="0.1"
-                    value={vehicleForm.currentSoC}
-                    onChange={(e) => setVehicleForm({ ...vehicleForm, currentSoC: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="v-rate">Consumption <span className="hint">(kWh/100 km)</span></label>
-                  <input
-                    id="v-rate"
-                    type="number"
-                    step="0.1"
-                    value={vehicleForm.consumptionRate}
-                    onChange={(e) => setVehicleForm({ ...vehicleForm, consumptionRate: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-              <button className="ev-btn" type="submit">Register vehicle</button>
-            </form>
-          </section>
-        </div>
-
-        <section className="ev-card" style={{ marginTop: 20 }}>
-          <h2>Registered vehicles</h2>
-          <p className="sub">Each vehicle shows its charge level and estimated range.</p>
-          {vehicles.length === 0 ? (
-            <div className="ev-empty">No vehicles yet. Register a driver and add their first vehicle above.</div>
-          ) : (
-            <div className="ev-list">
-              {vehicles.map((v) => (
-                <article className="ev-veh" key={v.id}>
-                  <div className="t">
-                    <span className="name">Vehicle #{v.id} · Driver #{v.driverId}</span>
-                    <span className="range">{calcRange(v)} km</span>
-                  </div>
-                  <div className="meta">
-                    <span>{v.batteryCapacity} kWh battery</span>
-                    <span>{v.currentSoC}% charged</span>
-                    <span>{v.consumptionRate} kWh/100 km</span>
-                  </div>
-                  <div className={`ev-gauge ${gaugeClass(v.currentSoC)}`}>
-                    <span style={{ width: `${gaugeWidth(v.currentSoC)}%` }} />
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
       </div>
     </div>
   );
